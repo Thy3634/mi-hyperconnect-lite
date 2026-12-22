@@ -538,7 +538,11 @@ impl MiApp {
         );
 
         // Close × button
-        let close_resp = ui.interact(close_rect, ui.id().with("header_close"), Sense::click());
+        let close_resp = pointer_cursor(ui.interact(
+            close_rect,
+            ui.id().with("header_close"),
+            Sense::click(),
+        ));
         if close_resp.hovered() {
             ui.painter()
                 .rect_filled(close_rect, CornerRadius::same(6), BTN_SOFT_BG);
@@ -612,6 +616,12 @@ impl MiApp {
             ui.painter()
                 .text(r.center(), Align2::CENTER_CENTER, text, FontId::proportional(12.0), fg);
             let resp = ui.interact(r, ui.id().with(("step_seg", i)), Sense::click());
+            // 仅可跳转的分段才给手型光标
+            let resp = if target != self.screen {
+                pointer_cursor(resp)
+            } else {
+                resp
+            };
             if resp.clicked() && target != self.screen {
                 self.navigate(ctx, target, false);
             }
@@ -840,7 +850,11 @@ impl MiApp {
                 Pos2::new(chip_rect.right() - 102.0, chip_rect.top() + 3.0),
                 Vec2::new(92.0, 28.0),
             );
-            let link_resp = ui.interact(link_rect, ui.id().with("acct_link"), Sense::click());
+            let link_resp = pointer_cursor(ui.interact(
+                link_rect,
+                ui.id().with("acct_link"),
+                Sense::click(),
+            ));
             ui.painter().text(
                 Pos2::new(link_rect.right(), link_rect.center().y),
                 Align2::RIGHT_CENTER,
@@ -885,7 +899,11 @@ impl MiApp {
                 Pos2::new(qcard.right() - 86.0, qcard.center().y - 14.0),
                 Vec2::new(72.0, 28.0),
             );
-            let sb = ui.interact(send_btn, ui.id().with("hub_open_send"), Sense::click());
+            let sb = pointer_cursor(ui.interact(
+                send_btn,
+                ui.id().with("hub_open_send"),
+                Sense::click(),
+            ));
             ui.painter().rect_filled(
                 send_btn,
                 CornerRadius::same(8),
@@ -940,7 +958,11 @@ impl MiApp {
             Pos2::new(c1.right() - pad - 60.0, c1.top() + 6.0),
             Vec2::new(60.0, 24.0),
         );
-        let open_resp = ui.interact(open_rect, ui.id().with("open_dir_lnk"), Sense::click());
+        let open_resp = pointer_cursor(ui.interact(
+            open_rect,
+            ui.id().with("open_dir_lnk"),
+            Sense::click(),
+        ));
         ui.painter().text(
             Pos2::new(open_rect.right(), open_rect.center().y),
             Align2::RIGHT_CENTER,
@@ -1568,7 +1590,11 @@ impl MiApp {
                 Vec2::new(42.0, 24.0),
             );
             if !self.send_queue.is_empty() {
-                let cr = ui.interact(clear_rect, ui.id().with("send_clear"), Sense::click());
+                let cr = pointer_cursor(ui.interact(
+                    clear_rect,
+                    ui.id().with("send_clear"),
+                    Sense::click(),
+                ));
                 ui.painter().text(
                     Pos2::new(clear_rect.right(), clear_rect.center().y),
                     Align2::RIGHT_CENTER,
@@ -1637,7 +1663,11 @@ impl MiApp {
                                 Pos2::new(rr.right() - 18.0, rr.center().y - 9.0),
                                 Vec2::splat(18.0),
                             );
-                            let xr = ui.interact(x_rect, ui.id().with(("rm_q", idx)), Sense::click());
+                            let xr = pointer_cursor(ui.interact(
+                                x_rect,
+                                ui.id().with(("rm_q", idx)),
+                                Sense::click(),
+                            ));
                             ui.painter().text(
                                 x_rect.center(),
                                 Align2::CENTER_CENTER,
@@ -1706,7 +1736,11 @@ impl MiApp {
             Pos2::new(c2.right() - pad - 56.0, c2.top() + 8.0),
             Vec2::new(56.0, 24.0),
         );
-        let rf = ui.interact(refresh_rect, ui.id().with("send_refresh_dev"), Sense::click());
+        let rf = pointer_cursor(ui.interact(
+            refresh_rect,
+            ui.id().with("send_refresh_dev"),
+            Sense::click(),
+        ));
         ui.painter().text(
             Pos2::new(refresh_rect.right(), refresh_rect.center().y),
             Align2::RIGHT_CENTER,
@@ -1782,6 +1816,8 @@ impl MiApp {
                                 } else {
                                     format!("请先添加文件（{}）", ep.name)
                                 });
+                            // 不可发送时保持箭头，避免误导
+                            let resp = if can_send { pointer_cursor(resp) } else { resp };
 
                             let bg = if resp.hovered() && can_send {
                                 Color32::from_rgb(219, 234, 254)
@@ -2344,7 +2380,11 @@ fn paint_tray_mode_row(
         Pos2::new(row.right() - pad - track_w, row.center().y - track_h * 0.5),
         Vec2::new(track_w, track_h),
     );
-    let resp = ui.interact(track, ui.id().with("tray_open_mode_slider"), Sense::click());
+    let resp = pointer_cursor(ui.interact(
+        track,
+        ui.id().with("tray_open_mode_slider"),
+        Sense::click(),
+    ));
     let mut changed = false;
     if resp.clicked() {
         let clicked_right = resp
@@ -2425,7 +2465,7 @@ fn paint_toggle_row(
     );
 
     // Entire right-hand pill + row click toggles reliably
-    let resp = ui.interact(row, ui.id().with(id), Sense::click());
+    let resp = pointer_cursor(ui.interact(row, ui.id().with(id), Sense::click()));
     let mut changed = false;
     if resp.clicked() {
         *on = !*on;
@@ -2441,8 +2481,15 @@ fn paint_toggle_row(
     changed
 }
 
+/// `Sense::click()` 本身不会切换光标，自绘的可点击控件统一用它挂上手型指针，
+/// 否则鼠标悬停时仍显示箭头，缺少「可点击」反馈。
+fn pointer_cursor(resp: egui::Response) -> egui::Response {
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 fn primary_button(ui: &mut egui::Ui, label: &str, width: f32, height: f32) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
+    let resp = pointer_cursor(resp);
     let fill = if resp.is_pointer_button_down_on() {
         BLUE_HOVER
     } else if resp.hovered() {
@@ -2463,12 +2510,13 @@ fn primary_button(ui: &mut egui::Ui, label: &str, width: f32, height: f32) -> eg
 
 fn soft_button(ui: &mut egui::Ui, label: &str, size: Vec2) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let resp = pointer_cursor(resp);
     paint_button_body(ui, rect, &resp, label, BTN_SOFT_BG, BTN_SOFT_HOVER, TEXT_PRIMARY, 12.0);
     resp
 }
 
 fn paint_soft_button(ui: &mut egui::Ui, rect: Rect, label: &str, id: &str) -> egui::Response {
-    let resp = ui.interact(rect, ui.id().with(id), Sense::click());
+    let resp = pointer_cursor(ui.interact(rect, ui.id().with(id), Sense::click()));
     paint_button_body(ui, rect, &resp, label, BTN_SOFT_BG, BTN_SOFT_HOVER, TEXT_PRIMARY, 12.0);
     resp
 }
@@ -2479,7 +2527,7 @@ fn paint_preset_button(
     label: &str,
     id: impl std::hash::Hash,
 ) -> egui::Response {
-    let resp = ui.interact(rect, ui.id().with(id), Sense::click());
+    let resp = pointer_cursor(ui.interact(rect, ui.id().with(id), Sense::click()));
     paint_button_body(ui, rect, &resp, label, Color32::WHITE, BTN_SOFT_BG, TEXT_SECONDARY, 11.0);
     resp
 }
@@ -2526,7 +2574,8 @@ fn centered_link_bar(ui: &mut egui::Ui, width: f32, items: &[&str]) -> Option<us
     let mut clicked = None;
     for (i, label) in items.iter().enumerate() {
         let r = Rect::from_min_size(Pos2::new(x, row.top()), Vec2::new(widths[i], 22.0));
-        let resp = ui.interact(r, ui.id().with(("link_bar", items[0], i)), Sense::click());
+        let resp =
+            pointer_cursor(ui.interact(r, ui.id().with(("link_bar", items[0], i)), Sense::click()));
         let color = if resp.hovered() {
             BLUE_LINK
         } else {
